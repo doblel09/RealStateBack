@@ -57,7 +57,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.UpdatePrope
         public int SaleTypeId { get; set; }
         /// <example>20b56af7-8256-4916-b9fa-58ef801f91cf</example>
         [SwaggerSchema(Description = "Id del agente")]
-        public string AgentId { get; set; }
+        public string? AgentId { get; set; }
         /// <example>[1,3,6]</example>
         [SwaggerSchema(Description = "Lista de mejoras por id")]
         public List<int>? Improvements { get; set; }
@@ -69,9 +69,11 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.UpdatePrope
         private readonly IImprovementRepository _improvementRepository;
         private readonly IMapper _mapper;
         private readonly IImageManagerService _imageManagerService;
+        private readonly ICurrentUserService _currentUser;
 
-        public UpdatePropertyCommandHandler(IPropertyRepository propertyRepository,IImprovementRepository improvementRepository, IMapper mapper, IImageManagerService imageManagerService)
+        public UpdatePropertyCommandHandler(IPropertyRepository propertyRepository,IImprovementRepository improvementRepository, IMapper mapper, IImageManagerService imageManagerService, ICurrentUserService currentUser)
         {
+            _currentUser = currentUser;
             _propertyRepository = propertyRepository;
             _improvementRepository = improvementRepository;
             _mapper = mapper;
@@ -79,11 +81,18 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.UpdatePrope
         }
         public async Task<UpdatePropertyResponse> Handle(UpdatePropertyCommand request, CancellationToken cancellationToken)
         {
-            var property = await _propertyRepository.GetAllQuery().Where(p => p.Id == request.Id).Include(p => p.Improvements).FirstOrDefaultAsync() ?? throw new ApiException("Property not found",(int)HttpStatusCode.BadRequest);
+            var property = await _propertyRepository.GetAllQuery().Where(p => p.Id == request.Id).Include(p => p.Improvements).FirstOrDefaultAsync() ?? throw new ApiException("Property not found",(int)HttpStatusCode.NotFound);
+
+            // Only the listing's agent or an Admin may change it. Checked before any image is deleted.
+            if (property.AgentId != _currentUser.UserId && !_currentUser.IsInRole(Roles.Admin.ToString()))
+            {
+                throw new ApiException("You are not the owner of this property", (int)HttpStatusCode.Forbidden);
+            }
 
             foreach (var image in request.DeletedImages ?? Enumerable.Empty<string>())
             {
-                if (!string.IsNullOrEmpty(image))
+                // Only delete images that actually belong to this property.
+                if (!string.IsNullOrEmpty(image) && property.Images != null && property.Images.Contains(image))
                 {
                     await _imageManagerService.DeleteAsync(image);
                     property.Images?.Remove(image);
@@ -103,6 +112,9 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.UpdatePrope
             }
 
             var mapping = _mapper.Map<Property>(request);
+            // Ownership and identity fields can't be changed through the body.
+            mapping.AgentId = property.AgentId;
+            mapping.UniqueCode = property.UniqueCode;
 
             mapping.Images = property.Images?.ToList() ?? new List<string>();
 

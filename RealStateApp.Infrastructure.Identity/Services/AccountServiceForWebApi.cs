@@ -39,23 +39,15 @@ namespace RealStateApp.Infrastructure.Identity.Services
         {
             AuthenticationResponse response = new();
 
+            // Same error for an unknown email and a wrong password, so login doesn't reveal which emails exist.
             var user = await _userManager.FindByEmailAsync(request.Email);
-            if (user == null)
+            if (user == null || !await _userManager.CheckPasswordAsync(user, request.Password))
             {
-                throw new ApiException($"No Accounts registered with {request.Email}", (int)HttpStatusCode.NotFound);
-
-            }
-
-            var isPasswordValid = await _userManager.CheckPasswordAsync(user, request.Password);
-            if (!isPasswordValid)
-            {
-                throw new ApiException($"Invalid credentials for {request.Email}", (int)HttpStatusCode.BadRequest);
-                
+                throw new ApiException("Invalid email or password", (int)HttpStatusCode.BadRequest);
             }
             if (!user.EmailConfirmed)
             {
-                throw new ApiException($"Account no confirmed for {request.Email}", (int)HttpStatusCode.NoContent);
-                
+                throw new ApiException("This account is not active yet. Confirm your email or wait for an administrator to activate it.", (int)HttpStatusCode.Forbidden);
             }
 
             JwtSecurityToken jwtSecurityToken = await GenerateJWToken(user);
@@ -67,7 +59,9 @@ namespace RealStateApp.Infrastructure.Identity.Services
             response.PhoneNumber = user.PhoneNumber;
             response.Email = user.Email;
             response.UserName = user.UserName;
-            response.ProfilePicture = _imageManagerService.GetBlobUriWithSasAsync("users", user.ProfilePicture);
+            response.ProfilePicture = string.IsNullOrEmpty(user.ProfilePicture)
+                ? null
+                : _imageManagerService.GetBlobUriWithSasAsync("users", user.ProfilePicture);
 
             var rolesList = await _userManager.GetRolesAsync(user).ConfigureAwait(false);
 
@@ -147,6 +141,21 @@ namespace RealStateApp.Infrastructure.Identity.Services
                 throw new ApiException($"No Accounts registered", (int)HttpStatusCode.NotFound);
             }
 
+            // Check the new password before changing anything (including the profile picture).
+            if (!string.IsNullOrEmpty(request.Password))
+            {
+                var passwordErrors = new List<string>();
+                foreach (var validator in _userManager.PasswordValidators)
+                {
+                    var check = await validator.ValidateAsync(_userManager, user, request.Password);
+                    passwordErrors.AddRange(check.Errors.Select(e => e.Description));
+                }
+                if (passwordErrors.Count > 0)
+                {
+                    throw new ApiException(string.Join(" | ", passwordErrors), (int)HttpStatusCode.BadRequest);
+                }
+            }
+
             if (user.FirstName != request.FirstName)
                 user.FirstName = request.FirstName;
 
@@ -167,9 +176,15 @@ namespace RealStateApp.Infrastructure.Identity.Services
                 user.ProfilePicture = newProfilePicture;
             }
 
-            if (request.Password != null) {
-                await _userManager.RemovePasswordAsync(user);
-                await _userManager.AddPasswordAsync(user, request.Password);
+            if (!string.IsNullOrEmpty(request.Password))
+            {
+                // Already validated above; change it in one step so the account is never left without a password.
+                var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+                var passwordResult = await _userManager.ResetPasswordAsync(user, resetToken, request.Password);
+                if (!passwordResult.Succeeded)
+                {
+                    throw new ApiException("Error changing the password", (int)HttpStatusCode.InternalServerError);
+                }
             }
 
             var result = await _userManager.UpdateAsync(user);

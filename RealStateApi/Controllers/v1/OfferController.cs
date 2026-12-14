@@ -97,11 +97,6 @@ namespace RealStateApi.Controllers.v1
                     return BadRequest();
                 }
 
-                if (CurrentUserRoles.Contains("Agent"))
-                {
-                    command.ManageOffer = true;
-                }
-
                 return Ok(await Mediator.Send(command));
             
         }
@@ -109,7 +104,8 @@ namespace RealStateApi.Controllers.v1
         [HttpDelete("{id}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        [Authorize]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [Authorize(Roles = $"Customer")]
         [SwaggerOperation(
             Summary = "Eliminar oferta",
             Description = "Elimina una oferta con su id")]

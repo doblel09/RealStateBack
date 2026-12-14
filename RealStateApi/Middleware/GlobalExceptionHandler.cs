@@ -1,63 +1,66 @@
-﻿using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using RealStateApp.Core.Application.Exceptions;
 using System.Net;
 
 namespace RealStateApi.Middleware
 {
-    public class GlobalExceptionHandler : IExceptionHandler
+    public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
     {
-        public async ValueTask<bool> TryHandleAsync(HttpContext httpContext,Exception exception, CancellationToken cancellationToken)
+        private readonly ILogger<GlobalExceptionHandler> _logger = logger;
+
+        public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
         {
-            string exceptionTitle = "Internal server error";
+            int status;
+            string title;
             string detail = exception.Message;
+
             switch (exception)
             {
-                
                 case ApiException e:
-                    switch (e.ErrorCode)
+                    (status, title) = e.ErrorCode switch
                     {
-                        case (int)HttpStatusCode.BadRequest:
-                        exceptionTitle = "Bad request";
-                            httpContext.Response.StatusCode = (int)HttpStatusCode.BadRequest;
-                            break;
-                        case (int)HttpStatusCode.InternalServerError:
-                            httpContext.Response.StatusCode= (int)HttpStatusCode.InternalServerError; 
-                            break;
-                        case (int)HttpStatusCode.NotFound:
-                            exceptionTitle = "Not found";
-                            httpContext.Response.StatusCode=(int)HttpStatusCode.NotFound;
-                            break;
-                        case (int)HttpStatusCode.NoContent:
-                            exceptionTitle = "No content";
-                            httpContext.Response.StatusCode = (int)HttpStatusCode.NoContent;
-                            break;
-                        default:
-                            httpContext.Response.StatusCode =(int)HttpStatusCode.InternalServerError;
-                            break;
-                    }
+                        (int)HttpStatusCode.BadRequest => ((int)HttpStatusCode.BadRequest, "Bad request"),
+                        (int)HttpStatusCode.Unauthorized => ((int)HttpStatusCode.Unauthorized, "Unauthorized"),
+                        (int)HttpStatusCode.Forbidden => ((int)HttpStatusCode.Forbidden, "Forbidden"),
+                        (int)HttpStatusCode.NotFound => ((int)HttpStatusCode.NotFound, "Not found"),
+                        (int)HttpStatusCode.NoContent => ((int)HttpStatusCode.NoContent, "No content"),
+                        _ => ((int)HttpStatusCode.InternalServerError, "Internal server error")
+                    };
                     break;
-                case KeyNotFoundException e:
-                    exceptionTitle = "Bad request";
-                    httpContext.Response.StatusCode = ((int)HttpStatusCode.NotFound);
-                   break;
+                case KeyNotFoundException:
+                    (status, title) = ((int)HttpStatusCode.NotFound, "Not found");
+                    break;
                 case ValidationException e:
-                    exceptionTitle = "Bad request";
-                    detail =((ValidationException)exception).Errors.Aggregate((a,b) => a + ", "+ b);
-                    httpContext.Response.StatusCode = (int)HttpStatusCode.BadRequest;
+                    (status, title) = ((int)HttpStatusCode.BadRequest, "Bad request");
+                    detail = string.Join(", ", e.Errors);
                     break;
                 default:
-                    httpContext.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
+                    (status, title) = ((int)HttpStatusCode.InternalServerError, "Internal server error");
                     break;
             }
 
-            var problemDetails = new ProblemDetails
+            httpContext.Response.StatusCode = status;
+
+            // A 204 response must not have a body.
+            if (status == (int)HttpStatusCode.NoContent)
             {
-                Status = httpContext.Response.StatusCode,
-                Title = exceptionTitle,
+                return true;
+            }
+
+            // Don't leak internal exception messages to clients.
+            if (status == (int)HttpStatusCode.InternalServerError)
+            {
+                _logger.LogError(exception, "Unhandled exception");
+                detail = "An unexpected error occurred.";
+            }
+
+            await httpContext.Response.WriteAsJsonAsync(new ProblemDetails
+            {
+                Status = status,
+                Title = title,
                 Detail = detail
-            };
-            await httpContext.Response.WriteAsJsonAsync(problemDetails,cancellationToken);
+            }, cancellationToken);
 
             return true;
         }

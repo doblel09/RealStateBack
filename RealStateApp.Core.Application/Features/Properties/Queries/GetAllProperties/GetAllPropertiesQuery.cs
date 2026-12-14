@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using RealStateApp.Core.Application.Dtos.Property;
 using RealStateApp.Core.Application.Exceptions;
+using RealStateApp.Core.Application.Features.Properties.Extension;
 using RealStateApp.Core.Application.Features.Properties.Commands.UpdateProperty;
 using RealStateApp.Core.Application.Helpers;
 using RealStateApp.Core.Application.Interfaces.Repositories;
@@ -57,9 +58,11 @@ namespace RealStateApp.Core.Application.Features.Properties.Queries.GetAllProper
         private readonly IPropertyRepository _propertyRepository;
         private readonly IWebApiAccountService _webApiAccountService;
         private readonly IMapper _mapper;
+        private readonly ICurrentUserService _currentUser;
 
-        public GetAllPropertiesQueryHandler(IPropertyRepository propertyRepository, IWebApiAccountService webApiAccountService, IMapper mapper, IImageManagerService imageManagerService    )
+        public GetAllPropertiesQueryHandler(IPropertyRepository propertyRepository, IWebApiAccountService webApiAccountService, IMapper mapper, IImageManagerService imageManagerService, ICurrentUserService currentUser)
         {
+            _currentUser = currentUser;
             _propertyRepository = propertyRepository;
             _webApiAccountService = webApiAccountService;
             _mapper = mapper;
@@ -103,29 +106,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Queries.GetAllProper
             if (listEntities.Count == 0) throw new ApiException("Properties not found", (int)HttpStatusCode.NoContent);
             var listDtos = _mapper.Map<List<PropertyDto>>(listEntities);
 
-            foreach (var property in listDtos)
-            {
-                if (property.Offers != null)
-                {
-                    var allCustomerIds = listDtos
-                        .Where(p => p.Offers != null)
-                        .SelectMany(p => p.Offers)
-                        .Select(o => o.CustomerId)
-                        .Where(id => !string.IsNullOrEmpty(id))
-                        .Distinct()
-                        .ToList();
-
-                    var customerNames = await _webApiAccountService.GetCustomersNamesAsync(allCustomerIds);
-
-                    foreach (var offer in property.Offers)
-                    {
-                        if (customerNames.TryGetValue(offer.CustomerId, out var customerName))
-                        {
-                            offer.CustomerName = customerName;
-                        }
-                    }
-                }
-            }
+            await listDtos.ApplyOfferVisibilityAsync(_currentUser, _webApiAccountService);
 
             return new PropertiesDto
             {

@@ -68,6 +68,7 @@ namespace RealStateApp.Infrastructure.Identity.Services
                 response.HasError = true;
                 response.Error = $"Passwords must match.";
                 response.ErrorCode = (int)HttpStatusCode.BadRequest;
+                return response;
             }
 
             var user = new ApplicationUser

@@ -35,9 +35,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.UpdatePrope
             RuleFor(x => x.SaleTypeId)
                 .GreaterThan(0).WithMessage("Debe proporcionar un Id de tipo de venta válido.");
 
-            RuleFor(x => x.AgentId)
-                .NotEmpty().WithMessage("Debe proporcionar un Id de agente.")
-                .Length(36).WithMessage("El Id del agente debe tener 36 caracteres (formato GUID).");
+            // AgentId is ignored on update: a listing can't be reassigned through the body.
 
             RuleFor(x => x.Improvements)
                 .Must(improvements => improvements == null || improvements.All(id => id > 0))

@@ -7,6 +7,7 @@ using RealStateApp.Core.Application.Helpers;
 using RealStateApp.Core.Application.Interfaces.Repositories;
 using RealStateApp.Core.Application.Interfaces.Services;
 using RealStateApp.Core.Application.Interfaces.Services.Account;
+using RealStateApp.Core.Application.Features.Properties.Extension;
 using System.Net;
 
 namespace RealStateApp.Core.Application.Features.Properties.Queries.GetPropertyById
@@ -26,9 +27,11 @@ namespace RealStateApp.Core.Application.Features.Properties.Queries.GetPropertyB
         private readonly IWebApiAccountService _webApiAccountService;
         private readonly IMapper _mapper;
         private readonly IImageManagerService _imageManagerService;
+        private readonly ICurrentUserService _currentUser;
 
-        public GetPropertyByIdQueryHandler(IPropertyRepository propertyRepository, IWebApiAccountService webApiAccountService, IMapper mapper, IImageManagerService imageManagerService)
+        public GetPropertyByIdQueryHandler(IPropertyRepository propertyRepository, IWebApiAccountService webApiAccountService, IMapper mapper, IImageManagerService imageManagerService, ICurrentUserService currentUser)
         {
+            _currentUser = currentUser;
             _propertyRepository = propertyRepository;
             _webApiAccountService = webApiAccountService;
             _mapper = mapper;
@@ -47,18 +50,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Queries.GetPropertyB
 
             var propertyDto = _mapper.Map<PropertyDto>(property);
 
-            if (propertyDto.Offers != null && propertyDto.Offers.Count > 0)
-            {
-                var customerNames = await _webApiAccountService.GetCustomersNamesAsync(propertyDto.Offers.Select(o => o.CustomerId).ToList());
-
-                foreach (var offer in propertyDto.Offers)
-                {
-                    if (customerNames.TryGetValue(offer.CustomerId, out var customerName))
-                    {
-                        offer.CustomerName = customerName;
-                    }
-                }
-            }
+            await propertyDto.ApplyOfferVisibilityAsync(_currentUser, _webApiAccountService);
 
             return propertyDto;
         }

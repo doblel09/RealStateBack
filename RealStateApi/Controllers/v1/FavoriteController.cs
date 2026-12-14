@@ -19,6 +19,7 @@ namespace RealStateApi.Controllers.v1
     public class FavoriteController : BaseApiController
     {
         [HttpGet("{propertyId}")]
+        [Authorize]
         [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<FavoriteDto>))]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -55,6 +56,7 @@ namespace RealStateApi.Controllers.v1
 
 
         [HttpGet("favorites/{id}")]
+        [Authorize(Roles = $"Customer")]
         [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FavoriteDto))]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
