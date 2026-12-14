@@ -2,8 +2,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RealStateApp.Core.Application.Dtos.Favorite;
+using RealStateApp.Core.Application.Dtos.Property;
 using RealStateApp.Core.Application.Features.Favorites.Commands.CreateFavorite;
-using RealStateApp.Core.Application.Features.Favorites.Commands.DeleteFavoriteById;
+using RealStateApp.Core.Application.Features.Favorites.Commands.DeleteFavorite;
+using RealStateApp.Core.Application.Features.Favorites.Queries.CheckFavoriteProperty;
 using RealStateApp.Core.Application.Features.Favorites.Queries.GetAllFavorites;
 using RealStateApp.Core.Application.Features.Favorites.Queries.GetFavoriteById;
 using Swashbuckle.AspNetCore.Annotations;
@@ -16,23 +18,45 @@ namespace RealStateApi.Controllers.v1
     [SwaggerTag("Controlador de propiedades favoritas")]
     public class FavoriteController : BaseApiController
     {
-       
-        [HttpGet("favorites/customer/{clientId}")]
+        [HttpGet("{propertyId}")]
+        [Authorize]
         [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<FavoriteDto>))]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [SwaggerOperation(
+            Summary = "Propiedad favorita",
+            Description = "Verifica si la propiedad esta seleccionada como favorita")]
+        public async Task<IActionResult> CheckFavoriteProperty(int propertyId)
+        {
+            var userId = User.Claims.FirstOrDefault(c => c.Type == "uid")?.Value;
+            if (string.IsNullOrEmpty(userId))
+            {
+                return BadRequest();
+            }
+            return Ok(await Mediator.Send(new CheckFavoritePropertyQuery { PropertyId = propertyId, CustomerId = userId }));
+        }
+
+        [HttpGet("customer")]
+        [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<PropertyDto>))]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        [Authorize(Roles = $"Admin,Developer")]
+        [Authorize(Roles = $"Customer")]
         [SwaggerOperation(
             Summary = "Listado de propedidades favoritas de cliente",
             Description = "Obtiene todas las propiedades marcadas como favoritas por un cliente con su id")]
-        public async Task<IActionResult> Get(string clientId)
+        public async Task<IActionResult> Get()
         {
-                return Ok(await Mediator.Send(new GetAllFavoritesQuery { ClientId = clientId }));
-            
+            var userId = User.Claims.FirstOrDefault(c => c.Type == "uid")?.Value;
+            if (string.IsNullOrEmpty(userId))
+            {
+                return BadRequest();
+            }
+            return Ok(await Mediator.Send(new GetAllFavoritesQuery { CustomerId = userId })); 
         }
 
 
         [HttpGet("favorites/{id}")]
+        [Authorize(Roles = $"Customer")]
         [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FavoriteDto))]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
@@ -42,12 +66,11 @@ namespace RealStateApi.Controllers.v1
         public async Task<IActionResult> Get(int id)
         {
                 return Ok(await Mediator.Send(new GetFavoriteByIdQuery { Id = id}));
-            
         }
 
 
         [HttpPost]
-        [Authorize(Roles = $"Admin,Developer")]
+        [Authorize(Roles = $"Customer")]
         [ProducesResponseType(StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
@@ -55,30 +78,37 @@ namespace RealStateApi.Controllers.v1
         [SwaggerOperation(
             Summary = "Agregar  propiedad como favorita",
             Description = "Agrega una propiedad como favorita con el id de la propiedad")]
-        public async Task<IActionResult> Create([FromBody]CreateFavoriteCommand command)
+        public async Task<IActionResult> Create([FromBody] int propertyId)
         {
-                if (!ModelState.IsValid)
-                {
-                    return BadRequest();
-                }
-                await Mediator.Send(command);
-                return Created(string.Empty, new { Success = true });
+            var userId = User.Claims.FirstOrDefault(c => c.Type == "uid")?.Value;
+            if (string.IsNullOrEmpty(userId))
+            {
+                return BadRequest();
+            }
+            await Mediator.Send(new CreateFavoriteCommand { PropertyId = propertyId, CustomerId = userId});
+            
+            return Created(string.Empty, new { Success = true });
         }
          
         
 
 
-        [HttpDelete("{id}")]
-        [Authorize(Roles = $"Admin,Developer")]
+        [HttpDelete("{propertyId}")]
+        [Authorize(Roles = $"Customer")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         [SwaggerOperation(
             Summary = "Eliminar propiedad favorita",
             Description = "Eliminar propiedad como favorita con el id de su relacion")]
-        public async Task<IActionResult> Delete(DeleteFavoriteByIdCommand command)
+        public async Task<IActionResult> Delete(int propertyId)
         {
-                await Mediator.Send(command);
-                return NoContent();
+            var userId = User.Claims.FirstOrDefault(c => c.Type == "uid")?.Value;
+            if (string.IsNullOrEmpty(userId))
+            {
+                return BadRequest();
+            }
+            await Mediator.Send(new DeleteFavoriteCommand { CustomerId = userId, PropertyId = propertyId});
+            return NoContent();
         }
     } 
 }

@@ -70,6 +70,8 @@ namespace RealStateApp.Infrastructure.Identity
                 .AddRoles<IdentityRole>()
                 .AddSignInManager()
                 .AddEntityFrameworkStores<IdentityContext>()
+                // Default provider: needed for email-confirmation and password-reset tokens.
+                .AddTokenProvider<DataProtectorTokenProvider<ApplicationUser>>(TokenOptions.DefaultProvider)
                 .AddTokenProvider<DataProtectorTokenProvider<ApplicationUser>>("REFRESHTOKENPROVIDER");
 
             services.Configure<DataProtectionTokenProviderOptions>(options =>
@@ -104,10 +106,10 @@ namespace RealStateApp.Infrastructure.Identity
                 {
                     OnAuthenticationFailed = c =>
                     {
+                        // Treat a bad or expired token as anonymous: public endpoints keep working,
+                        // and [Authorize] endpoints answer 401 through OnChallenge below.
                         c.NoResult();
-                        c.Response.StatusCode = 500;
-                        c.Response.ContentType = "text/plain";
-                        return c.Response.WriteAsync(c.Exception.ToString());
+                        return Task.CompletedTask;
                     },
                     OnChallenge = c =>
                     {

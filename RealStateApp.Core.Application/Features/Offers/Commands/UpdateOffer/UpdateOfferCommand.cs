@@ -1,23 +1,19 @@
-﻿using AutoMapper;
+using AutoMapper;
 using MediatR;
-using RealStateApp.Core.Application.Features.Offers.Commands.UpdateOffer;
-using RealStateApp.Core.Application.Interfaces.Repositories;
-using RealStateApp.Core.Domain.Entities;
-using RealStateApp.Core.Application.Helpers;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using RealStateApp.Core.Application.Dtos.Offer;
 using RealStateApp.Core.Application.Exceptions;
-using System.Net;
+using RealStateApp.Core.Application.Interfaces.Repositories;
+using RealStateApp.Core.Application.Interfaces.Services;
+using RealStateApp.Core.Domain.Entities;
 using Swashbuckle.AspNetCore.Annotations;
+using System.Net;
 
 namespace RealStateApp.Core.Application.Features.Offers.Commands.UpdateOffer
 {
     /// <summary>
-    /// Actualizar oferta
+    /// Actualizar oferta. El cliente dueño de la oferta solo puede cambiar el monto (mientras este Pending);
+    /// el agente de la propiedad solo puede cambiar el estado.
     /// </summary>
     public class UpdateOfferCommand : IRequest<OfferDto>
     {
@@ -25,45 +21,85 @@ namespace RealStateApp.Core.Application.Features.Offers.Commands.UpdateOffer
         [SwaggerSchema(Description ="Id de la oferta")]
         public int Id { get; set; }
         /// <example>1500000.00</example>
-        [SwaggerSchema(Description = "Monto de la oferta")]
+        [SwaggerSchema(Description = "Monto de la oferta (solo cliente)")]
         public decimal Amount { get; set; }
         public DateTime Date { get; set; } = DateTime.Today;
-        /// <example>Accepted</example>
-        [SwaggerSchema(Description = "Estado de la oferta: Pending, Rejected, Accepted")]
-        public string Status { get; set; } // Enum: Pending, Rejected, Accepted
         /// <example>2</example>
-        [SwaggerSchema(Description = "Id de la propiedad")]
+        [SwaggerSchema(Description = "Estado de la oferta (solo agente): 0 Pending, 1 Rejected, 2 Accepted")]
+        public int Status { get; set; }
+        /// <summary>Ignorado: no se puede cambiar.</summary>
         public int PropertyId { get; set; }
-        /// <example>2f3b5d5e-c7b0-4f71-9ec1-90a9b0f36569</example>
-        [SwaggerSchema(Description = "Id del cliente")]
-        public string ClientId { get; set; }
-        /// <example>20b56af7-8256-4916-b9fa-58ef801f91cf</example>
-        [SwaggerSchema(Description = "Id del agente")]
-        public string AgentId { get; set; }
+        /// <summary>Ignorado: no se puede cambiar.</summary>
+        public string? CustomerId { get; set; }
+        /// <summary>Ignorado: no se puede cambiar.</summary>
+        public string? AgentId { get; set; }
     }
 
     public class UpdateOfferCommandHandler : IRequestHandler<UpdateOfferCommand, OfferDto>
     {
         private readonly IOfferRepository _offerRepository;
+        private readonly IPropertyRepository _propertyRepository;
+        private readonly ICurrentUserService _currentUser;
         private readonly IMapper _mapper;
 
-        public UpdateOfferCommandHandler(IOfferRepository offerRepository, IMapper mapper)
+        public UpdateOfferCommandHandler(IOfferRepository offerRepository, IPropertyRepository propertyRepository, ICurrentUserService currentUser, IMapper mapper)
         {
             _offerRepository = offerRepository;
+            _propertyRepository = propertyRepository;
+            _currentUser = currentUser;
             _mapper = mapper;
         }
+
         public async Task<OfferDto> Handle(UpdateOfferCommand request, CancellationToken cancellationToken)
         {
-            OfferStatus status = GetEnumValue.Compare(request.Status) ?? throw new ApiException("Status invalid",(int)HttpStatusCode.BadRequest);
-            
-            var offer = await _offerRepository.GetByIdAsync(request.Id) ?? throw new ApiException("Offer not found", (int)HttpStatusCode.BadRequest);
-            var mapping = _mapper.Map<Offer>(request);
-            mapping.Status = status;
-            mapping.Date = offer.Date;
-            await _offerRepository.UpdateAsync(mapping, request.Id);
-            return _mapper.Map<OfferDto>(mapping);
-        }
+            var userId = _currentUser.UserId ?? throw new ApiException("You must be logged in", (int)HttpStatusCode.Unauthorized);
+            var offer = await _offerRepository.GetByIdAsync(request.Id) ?? throw new ApiException("Offer not found", (int)HttpStatusCode.NotFound);
+            var property = await _propertyRepository.GetByIdAsync(offer.PropertyId) ?? throw new ApiException("Property not found", (int)HttpStatusCode.NotFound);
 
-        
+            var changedOffers = new List<Offer> { offer };
+
+            if (_currentUser.IsInRole(Roles.Agent.ToString()) && property.AgentId == userId)
+            {
+                // The property's agent decides on the offer: only the status changes.
+                var newStatus = (OfferStatus)request.Status;
+
+                if (newStatus == OfferStatus.Accepted && offer.Status != OfferStatus.Accepted)
+                {
+                    var otherOffers = await _offerRepository.GetAllQuery()
+                        .Where(o => o.PropertyId == offer.PropertyId && o.Id != offer.Id)
+                        .ToListAsync(cancellationToken);
+
+                    if (otherOffers.Any(o => o.Status == OfferStatus.Accepted))
+                    {
+                        throw new ApiException("Another offer for this property has already been accepted", (int)HttpStatusCode.BadRequest);
+                    }
+
+                    foreach (var other in otherOffers)
+                    {
+                        other.Status = OfferStatus.Rejected;
+                    }
+                    changedOffers.AddRange(otherOffers);
+                }
+
+                offer.Status = newStatus;
+            }
+            else if (_currentUser.IsInRole(Roles.Customer.ToString()) && offer.CustomerId == userId)
+            {
+                // The customer who made the offer can only change the amount, and only while it is pending.
+                if (offer.Status != OfferStatus.Pending)
+                {
+                    throw new ApiException("Only pending offers can be changed", (int)HttpStatusCode.BadRequest);
+                }
+
+                offer.Amount = request.Amount;
+            }
+            else
+            {
+                throw new ApiException("You are not allowed to change this offer", (int)HttpStatusCode.Forbidden);
+            }
+
+            await _offerRepository.UpdateRangeAsync(changedOffers);
+            return _mapper.Map<OfferDto>(offer);
+        }
     }
 }

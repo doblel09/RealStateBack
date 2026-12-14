@@ -1,5 +1,4 @@
 ﻿using RealStateApp.Core.Domain.Common;
-using System.Threading.Tasks;
 
 namespace RealStateApp.Core.Domain.Entities
 {
@@ -9,10 +8,9 @@ namespace RealStateApp.Core.Domain.Entities
         public DateTime Date { get; set; }
         public OfferStatus Status { get; set; } // Enum: Pending, Rejected, Accepted
 
-        // Navigation Properties
         public int PropertyId { get; set; }
         public Property Property { get; set; }
-        public string ClientId { get; set; }
+        public string CustomerId { get; set; }
         public string AgentId { get; set; }
     }
 

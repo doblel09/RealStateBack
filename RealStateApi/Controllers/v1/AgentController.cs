@@ -19,7 +19,6 @@ namespace RealStateApi.Controllers.v1
         private readonly IWebApiAccountService _accountService = accountService;
 
         [HttpGet]
-        [Authorize(Roles = $"Admin,Developer")]
         [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<AgentDto>))]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [SwaggerOperation(
@@ -45,7 +44,7 @@ namespace RealStateApi.Controllers.v1
         }
 
         [HttpGet("{id}/properties")]
-        [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<PropertyDto>))]
+        [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PropertiesDto))]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [SwaggerOperation(
             Summary = "Listado de propiedades por agente",

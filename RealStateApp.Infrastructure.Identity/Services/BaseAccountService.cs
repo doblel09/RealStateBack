@@ -19,6 +19,7 @@ using RealStateApp.Core.Application.Interfaces.Repositories;
 using Microsoft.EntityFrameworkCore;
 using RealStateApp.Core.Application.Features.Properties.Extension;
 using RealStateApp.Core.Application.Helpers;
+using RealStateApp.Core.Application.Interfaces.Services;
 
 
 namespace RealStateApp.Infrastructure.Identity.Services
@@ -27,6 +28,7 @@ namespace RealStateApp.Infrastructure.Identity.Services
             IPropertyRepository propertyRepository,
           UserManager<ApplicationUser> userManager,
           IEmailService emailService,
+          IImageManagerService imageManagerService,
           IOptions<JWTSettings> jwtSettings,
           IMapper mapper    
             ) : IBaseAccountService
@@ -36,6 +38,7 @@ namespace RealStateApp.Infrastructure.Identity.Services
         private readonly IEmailService _emailService = emailService;
         private readonly JWTSettings _jwtSettings = jwtSettings.Value;
         private readonly IMapper mapper = mapper;
+        private readonly IImageManagerService _imageManagerService = imageManagerService;
         public virtual async Task<RegisterResponse> RegisterUserAsync(RegisterRequest request, string origin, string userRole)
         {
             RegisterResponse response = new()
@@ -65,6 +68,7 @@ namespace RealStateApp.Infrastructure.Identity.Services
                 response.HasError = true;
                 response.Error = $"Passwords must match.";
                 response.ErrorCode = (int)HttpStatusCode.BadRequest;
+                return response;
             }
 
             var user = new ApplicationUser
@@ -79,7 +83,7 @@ namespace RealStateApp.Infrastructure.Identity.Services
                 
             };
 
-            var profilePic = FileManager.UploadFile(request.ProfilePicture, user.Id.ToString(), imagePath: "profile");
+            var profilePic = await _imageManagerService.UploadFileAsync(request.ProfilePicture, "users");
 
             user.ProfilePicture = profilePic;
 
@@ -117,7 +121,7 @@ namespace RealStateApp.Infrastructure.Identity.Services
             }
             else
             {
-                FileManager.DeleteFile(profilePic);
+                await _imageManagerService.DeleteAsync(profilePic);
                 response.HasError = true;
                 var errorDescriptions = result.Errors.Select(e => e.Description).ToList();
                 if (errorDescriptions.Any(e => e.Contains("Passwords", StringComparison.OrdinalIgnoreCase)))

@@ -1,12 +1,15 @@
-using RealStateApp.Infrastructure.Identity;
-using RealStateApp.Infrastructure.Persistence;
-using RealStateApp.Infrastructre.Shared;
-using RealStateApi.Extensions;
-using RealStateApp.Core.Application;
 using Microsoft.AspNetCore.Mvc;
+using RealStateApi.Extensions;
 using RealStateApi.Middleware;
+using RealStateApi.Services;
+using RealStateApp.Core.Application;
+using RealStateApp.Core.Application.Interfaces.Services;
 using RealStateApp.Core.Application.Interfaces.Services.Account;
+using RealStateApp.Infrastructre.Shared;
+using RealStateApp.Infrastructre.Shared.Services;
+using RealStateApp.Infrastructure.Identity;
 using RealStateApp.Infrastructure.Identity.Services;
+using RealStateApp.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,6 +37,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("CorsPolicy", builder =>
@@ -61,22 +65,24 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerExtensions(app);
 }
 
+using (var scope = app.Services.CreateScope())
+{
+    var containerClient = scope.ServiceProvider.GetRequiredService<IImageManagerService>();
+    await containerClient.CreateContainersAsync();
+}
+
 await app.Services.RunIdentitySeeds();
 await app.Services.RunSeeds();
+
+app.UseExceptionHandler();
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
-
+app.UseCors("CorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseHealthChecks("/health");
-app.UseExceptionHandler();
 app.UseSession();
-app.UseCors("CorsPolicy");
-await app.Services.RunIdentitySeeds();
-app.UseEndpoints(endpoints =>
-{
-    endpoints.MapControllers();
-});
+app.UseHealthChecks("/health");
+app.MapControllers();
 
 await app.RunAsync();

@@ -45,14 +45,14 @@ namespace RealStateApp.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("ClientId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<DateTime?>("Created")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CustomerId")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("LastModified")
@@ -119,14 +119,14 @@ namespace RealStateApp.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("Amount")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<string>("ClientId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<DateTime?>("Created")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CustomerId")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("Date")
@@ -218,21 +218,6 @@ namespace RealStateApp.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Properties", (string)null);
-                });
-
-            modelBuilder.Entity("RealStateApp.Core.Domain.Entities.PropertyImprovement", b =>
-                {
-                    b.Property<int>("PropertyId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("ImprovementId")
-                        .HasColumnType("int");
-
-                    b.HasKey("PropertyId", "ImprovementId");
-
-                    b.HasIndex("ImprovementId");
-
-                    b.ToTable("PropertyImprovement");
                 });
 
             modelBuilder.Entity("RealStateApp.Core.Domain.Entities.PropertyType", b =>
@@ -357,35 +342,9 @@ namespace RealStateApp.Infrastructure.Persistence.Migrations
                     b.Navigation("SaleType");
                 });
 
-            modelBuilder.Entity("RealStateApp.Core.Domain.Entities.PropertyImprovement", b =>
-                {
-                    b.HasOne("RealStateApp.Core.Domain.Entities.Improvement", "Improvement")
-                        .WithMany("PropertyImprovements")
-                        .HasForeignKey("ImprovementId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("RealStateApp.Core.Domain.Entities.Property", "Property")
-                        .WithMany("PropertyImprovements")
-                        .HasForeignKey("PropertyId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Improvement");
-
-                    b.Navigation("Property");
-                });
-
-            modelBuilder.Entity("RealStateApp.Core.Domain.Entities.Improvement", b =>
-                {
-                    b.Navigation("PropertyImprovements");
-                });
-
             modelBuilder.Entity("RealStateApp.Core.Domain.Entities.Property", b =>
                 {
                     b.Navigation("Offers");
-
-                    b.Navigation("PropertyImprovements");
                 });
 
             modelBuilder.Entity("RealStateApp.Core.Domain.Entities.PropertyType", b =>

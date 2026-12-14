@@ -6,7 +6,7 @@ namespace RealStateApp.Core.Application.Features.Favorites.Queries.GetAllFavorit
     {
         public GetAllFavoritesQueryValidator()
         {
-            RuleFor(x => x.ClientId)
+            RuleFor(x => x.CustomerId)
                 .NotEmpty().WithMessage("El ClientId es obligatorio.");     
         }
 

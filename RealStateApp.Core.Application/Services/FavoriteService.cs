@@ -57,7 +57,7 @@ namespace RealStateApp.Core.Application.Services
             //}
 
             var listFavotites = await _favoriteRepository.GetAllListAsync();
-            var filteredFavorites = listFavotites.Where(p => p.ClientId == _userViewModel.Id)
+            var filteredFavorites = listFavotites.Where(p => p.CustomerId == _userViewModel.Id)
                                            .Select(p => _mapper.Map<FavoriteViewModel>(p))
                                            .ToList();
             return filteredFavorites;

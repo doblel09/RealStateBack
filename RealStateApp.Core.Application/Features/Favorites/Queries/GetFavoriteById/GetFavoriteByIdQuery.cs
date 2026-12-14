@@ -3,6 +3,7 @@ using MediatR;
 using RealStateApp.Core.Application.Dtos.Favorite;
 using RealStateApp.Core.Application.Exceptions;
 using RealStateApp.Core.Application.Interfaces.Repositories;
+using RealStateApp.Core.Application.Interfaces.Services;
 using Swashbuckle.AspNetCore.Annotations;
 using System;
 using System.Collections.Generic;
@@ -26,9 +27,11 @@ namespace RealStateApp.Core.Application.Features.Favorites.Queries.GetFavoriteBy
     {
         private readonly IFavoriteRepository _favoriteRepository;
         private readonly IMapper _mapper;
+        private readonly ICurrentUserService _currentUser;
 
-        public GetFavoriteByIdQueryHandler(IFavoriteRepository favoriteRepository, IMapper mapper)
+        public GetFavoriteByIdQueryHandler(IFavoriteRepository favoriteRepository, IMapper mapper, ICurrentUserService currentUser)
         {
+            _currentUser = currentUser;
             _favoriteRepository = favoriteRepository;
             _mapper = mapper;
         }
@@ -39,7 +42,13 @@ namespace RealStateApp.Core.Application.Features.Favorites.Queries.GetFavoriteBy
 
         private async Task<FavoriteDto> GetByIdDto(int id)
         {
-            var favorite = await _favoriteRepository.GetByIdAsync(id) ?? throw new ApiException("Favorite not found", (int)HttpStatusCode.NoContent);
+            var favorite = await _favoriteRepository.GetByIdAsync(id) ?? throw new ApiException("Favorite not found", (int)HttpStatusCode.NotFound);
+
+            if (favorite.CustomerId != _currentUser.UserId)
+            {
+                // Same answer as a missing favorite, so ids of other customers' favorites aren't revealed.
+                throw new ApiException("Favorite not found", (int)HttpStatusCode.NotFound);
+            }
 
             return _mapper.Map<FavoriteDto>(favorite);
         }

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using RealStateApp.Core.Application.Exceptions;
 using RealStateApp.Core.Application.Helpers;
 using RealStateApp.Core.Application.Interfaces.Repositories;
+using RealStateApp.Core.Application.Interfaces.Services;
 using RealStateApp.Core.Application.Interfaces.Services.Account;
 using RealStateApp.Core.Domain.Entities;
 using Swashbuckle.AspNetCore.Annotations;
@@ -51,7 +52,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.CreatePrope
         public int SaleTypeId { get; set; }
         /// <example>20b56af7-8256-4916-b9fa-58ef801f91cf</example>
         [SwaggerSchema(Description = "Id del agente")]
-        public string AgentId { get; set; }
+        public string? AgentId { get; set; }
         /// <example>[1,3,6]</example>
         [SwaggerSchema(Description = "Lista de mejoras por id")]
         public List<int>? Improvements { get; set; }
@@ -65,15 +66,19 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.CreatePrope
         private readonly IBaseAccountService _accountService;
         private readonly IImprovementRepository _improvementRepository;
         private readonly IMapper _mapper;
+        private readonly IImageManagerService _imageManagerService;
+        private readonly ICurrentUserService _currentUser;
 
-        public CreatePropertyCommandHandler(IBaseAccountService accountService,IPropertyRepository propertyRepository, IMapper mapper, IImprovementRepository improvementRepository, ISaleTypeRepository saleTypeRepository, IPropertyTypeRepository propertyTypeRepository)
+        public CreatePropertyCommandHandler(IBaseAccountService accountService,IPropertyRepository propertyRepository, IMapper mapper, IImprovementRepository improvementRepository, ISaleTypeRepository saleTypeRepository, IPropertyTypeRepository propertyTypeRepository, IImageManagerService imageManagerService, ICurrentUserService currentUser)
         {
+            _currentUser = currentUser;
             _propertyRepository = propertyRepository;
             _mapper = mapper;
             _improvementRepository = improvementRepository;
             _saleTypeRepository = saleTypeRepository;
             _propertyTypeRepository = propertyTypeRepository;
             _accountService = accountService;
+            _imageManagerService = imageManagerService;
         }
         public async Task<int> Handle(CreatePropertyCommand request, CancellationToken cancellationToken)
         {
@@ -92,6 +97,15 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.CreatePrope
             request.UniqueCode = uniqueCode;
 
             _ = await _saleTypeRepository.GetByIdAsync(request.SaleTypeId) ?? throw new ApiException("SaleType not found", (int)HttpStatusCode.BadRequest);
+            // Agents always create listings for themselves; only an Admin may create one for another agent.
+            if (!_currentUser.IsInRole(Roles.Admin.ToString()))
+            {
+                request.AgentId = _currentUser.UserId ?? throw new ApiException("You must be logged in", (int)HttpStatusCode.Unauthorized);
+            }
+            else if (string.IsNullOrWhiteSpace(request.AgentId))
+            {
+                throw new ApiException("An Admin must choose the agent for the property", (int)HttpStatusCode.BadRequest);
+            }
             _ = await _accountService.GetAgentByIdAsync(request.AgentId,true);
 
             var mapping = _mapper.Map<Property>(request);
@@ -110,7 +124,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.CreatePrope
                 mapping.Images = new List<string>();
                 foreach (var image in request.Images)
                 {
-                    var imageUrl = FileManager.UploadFile(image, "file", property: true);
+                    var imageUrl = await _imageManagerService.UploadFileAsync(image, "properties");
                     if (string.IsNullOrEmpty(imageUrl))
                     {
                         throw new ApiException("There was an error uploading the file", (int)HttpStatusCode.BadRequest);

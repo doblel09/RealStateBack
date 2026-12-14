@@ -118,7 +118,7 @@ namespace RealStateApi.Controllers.v1
         [HttpPut("update-user")]
         [Authorize]
         [Consumes(MediaTypeNames.Multipart.FormData)]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> UpdateUser([FromForm] UpdateUserApiRequest request)
@@ -133,9 +133,9 @@ namespace RealStateApi.Controllers.v1
                 return NotFound("User not found");
             }
 
-            await _accountService.UpdateUser(request, userId);
+            var user = await _accountService.UpdateUser(request, userId);
 
-            return Ok();
+            return Ok(user);
         }
 
         //[HttpGet("confirm-email")]

@@ -18,12 +18,12 @@ namespace RealStateApp.Core.Application.Features.Favorites.Queries.GetAllFavorit
     /// <summary>
     /// Obtiene todas las propiedades favoritas de un cliente usando su id
     /// </summary>
-    public class GetAllFavoritesQuery : IRequest<List<FavoriteDto>>
+    public class GetAllFavoritesQuery : IRequest<List<PropertyDto>>
     {
         /// <example>2f3b5d5e-c7b0-4f71-9ec1-90a9b0f36569</example>
-        public string ClientId { get; set; }
+        public string CustomerId { get; set; }
     }
-    public class GetAllFavoritesQueryHandler : IRequestHandler<GetAllFavoritesQuery, List<FavoriteDto>>
+    public class GetAllFavoritesQueryHandler : IRequestHandler<GetAllFavoritesQuery, List<PropertyDto>>
     {
         private readonly IFavoriteRepository _favoriteRepository;
         private readonly IMapper _mapper;
@@ -33,12 +33,13 @@ namespace RealStateApp.Core.Application.Features.Favorites.Queries.GetAllFavorit
             _favoriteRepository = favoriteRepository;
             _mapper = mapper;
         }
-        public async Task<List<FavoriteDto>> Handle(GetAllFavoritesQuery request, CancellationToken cancellationToken)
+        public async Task<List<PropertyDto>> Handle(GetAllFavoritesQuery request, CancellationToken cancellationToken)
         {
-            var favorites = _favoriteRepository.GetAllQuery();
-            var properties = await favorites.Where(f => f.ClientId == request.ClientId).Include(f => f.Property).Include(f => f.Property.PropertyType).Include(f => f.Property.SaleType).Include(f => f.Property.Improvements).ToListAsync();
-            if (properties.Count == 0) throw new ApiException("Favorite properties not found", (int)HttpStatusCode.NoContent);
-            return _mapper.Map<List<FavoriteDto>>(properties);
+            var favoritesQuery = _favoriteRepository.GetAllQuery().Where(f => f.CustomerId == request.CustomerId).Include(f => f.Property).Include(f => f.Property.PropertyType).Include(f => f.Property.SaleType).Include(f => f.Property.Improvements);
+
+            var favoriteProperties = await favoritesQuery.Select(f=> f.Property).ToListAsync(cancellationToken);
+            
+            return _mapper.Map<List<PropertyDto>>(favoriteProperties);
         }
     }
 }

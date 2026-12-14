@@ -74,5 +74,11 @@ namespace RealStateApp.Infrastructure.Persistence.Repositories
         {
             return await _dbContext.Set<Entity>().FindAsync(id);
         }
+
+        public virtual async Task UpdateRangeAsync(List<Entity> entities)
+        {
+            _dbContext.Set<Entity>().UpdateRange(entities);
+            await _dbContext.SaveChangesAsync();
+        }
     }
 }

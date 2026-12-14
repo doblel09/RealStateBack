@@ -114,6 +114,13 @@ namespace RealStateApp.Core.Application.Mappings
             #endregion
 
             #region OfferProfile
+            CreateMap<Offer, OfferDto>()
+                .ReverseMap()
+                .ForMember(x => x.Created, opt => opt.Ignore())
+                .ForMember(x => x.CreatedBy, opt => opt.Ignore())
+                .ForMember(x => x.LastModified, opt => opt.Ignore())
+                .ForMember(x => x.LastModifiedBy, opt => opt.Ignore());
+
             CreateMap<Offer, OfferViewModel>()
                 .ReverseMap()
                 .ForMember(x => x.Created, opt => opt.Ignore())

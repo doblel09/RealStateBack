@@ -20,7 +20,7 @@ namespace RealStateApp.Core.Application.Features.Favorites.Commands.CreateFavori
     {
         /// <example>2f3b5d5e-c7b0-4f71-9ec1-90a9b0f36569</example>
         [SwaggerSchema(Description ="Id del cliente")]
-        public string ClientId { get; set; }
+        public string CustomerId { get; set; }
         /// <example>2</example>
         [SwaggerSchema(Description = "Id de propiedad")]
         public int PropertyId { get; set; }
@@ -43,7 +43,6 @@ namespace RealStateApp.Core.Application.Features.Favorites.Commands.CreateFavori
         public async Task<int> Handle(CreateFavoriteCommand request, CancellationToken cancellationToken)
         {
             _ = await _propertyRepository.GetByIdAsync(request.PropertyId) ?? throw new ApiException("Property not found",(int)HttpStatusCode.BadRequest);
-            if(!await _accountService.ConfirmCustomerRole(request.ClientId)) throw new ApiException("Id role invalid",(int)HttpStatusCode.BadRequest);
             var mapping = _mapper.Map<Favorite>(request);
             var favorite = await _favoriteRepository.AddAsync(mapping);
             return favorite.Id;

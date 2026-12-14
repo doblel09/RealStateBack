@@ -399,4 +399,8 @@ FodyWeavers.xsd
 # JetBrains Rider
 *.sln.iml
 
-*appsettings.json
+*appsettings.*.json
+!*appsettings.Development.example.json
+
+# Local image uploads (images now live in Azure Blob Storage)
+RealStateApi/wwwroot/Images/

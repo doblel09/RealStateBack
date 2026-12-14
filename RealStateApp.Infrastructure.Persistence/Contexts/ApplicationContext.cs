@@ -70,7 +70,7 @@ namespace RealStateApp.Infrastructure.Persistence.Contexts
             modelBuilder.Entity<Offer>(entity =>
             {
                 entity.ToTable("Offers");
-                entity.Property(o => o.ClientId)
+                entity.Property(o => o.CustomerId)
                  .IsRequired();
                 entity.Property(p => p.Amount)
                 .HasColumnType("decimal(18,2)");
@@ -78,7 +78,7 @@ namespace RealStateApp.Infrastructure.Persistence.Contexts
 
 
             modelBuilder.Entity<Favorite>()
-            .Property(f => f.ClientId)
+            .Property(f => f.CustomerId)
             .IsRequired();
 
 

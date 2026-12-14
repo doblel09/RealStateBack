@@ -24,16 +24,16 @@ namespace RealStateApi.Controllers.v1
         
 
         [HttpGet]
-        [ProducesResponseType(StatusCodes.Status200OK,Type = typeof(List<PropertyDto>))]
+        [ProducesResponseType(StatusCodes.Status200OK,Type = typeof(PropertiesDto))]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         [SwaggerOperation(
             Summary = "Listar propiedades",
             Description = "Obtiene un listado de todas la propiedades")]
-        public async Task<IActionResult> List()
+        public async Task<IActionResult> List([FromQuery] GetAllPropertiesQuery query)
         {
-            
-                return Ok(await Mediator.Send(new GetAllPropertiesQuery()));
+
+            return Ok(await Mediator.Send(query));
 
             
         }

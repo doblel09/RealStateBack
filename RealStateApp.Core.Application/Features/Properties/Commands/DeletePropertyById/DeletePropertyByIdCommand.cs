@@ -1,16 +1,9 @@
-﻿using AutoMapper;
 using MediatR;
 using RealStateApp.Core.Application.Exceptions;
-using RealStateApp.Core.Application.Helpers;
 using RealStateApp.Core.Application.Interfaces.Repositories;
-
+using RealStateApp.Core.Application.Interfaces.Services;
 using Swashbuckle.AspNetCore.Annotations;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Net;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace RealStateApp.Core.Application.Features.Properties.Commands.DeletePropertyById
 {
@@ -22,26 +15,34 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.DeletePrope
         /// <example>2</example>
         [SwaggerParameter(Description = "Id de propiedad")]
         public required int Id { get; set; }
-
     }
 
     public class DeletePropertyByIdCommandHandler : IRequestHandler<DeletePropertyByIdCommand, bool>
     {
         private readonly IPropertyRepository _propertyRepository;
-        private readonly IMapper _mapper;
+        private readonly IImageManagerService _imageManagerService;
+        private readonly ICurrentUserService _currentUser;
 
-        public DeletePropertyByIdCommandHandler(IPropertyRepository propertyRepository, IMapper mapper)
+        public DeletePropertyByIdCommandHandler(IPropertyRepository propertyRepository, IImageManagerService imageManagerService, ICurrentUserService currentUser)
         {
             _propertyRepository = propertyRepository;
-            _mapper = mapper;
+            _imageManagerService = imageManagerService;
+            _currentUser = currentUser;
         }
+
         public async Task<bool> Handle(DeletePropertyByIdCommand request, CancellationToken cancellationToken)
         {
-            var property = await _propertyRepository.GetByIdAsync(request.Id) ?? throw new ApiException("Property not found",(int)HttpStatusCode.BadRequest);
+            var property = await _propertyRepository.GetByIdAsync(request.Id) ?? throw new ApiException("Property not found", (int)HttpStatusCode.NotFound);
 
-            foreach (var image in property.Images)
+            // Only the listing's agent or an Admin may delete it.
+            if (property.AgentId != _currentUser.UserId && !_currentUser.IsInRole(Roles.Admin.ToString()))
             {
-                FileManager.DeleteFile(image, property: true);
+                throw new ApiException("You are not the owner of this property", (int)HttpStatusCode.Forbidden);
+            }
+
+            foreach (var image in property.Images ?? [])
+            {
+                await _imageManagerService.DeleteAsync(image);
             }
 
             await _propertyRepository.DeleteAsync(property);

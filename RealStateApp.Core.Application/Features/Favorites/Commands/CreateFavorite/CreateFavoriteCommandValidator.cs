@@ -6,7 +6,7 @@ namespace RealStateApp.Core.Application.Features.Favorites.Commands.CreateFavori
     {
         public CreateFavoriteCommandValidator()
         {
-            RuleFor(x => x.ClientId)
+            RuleFor(x => x.CustomerId)
                 .NotEmpty().WithMessage("El Id del cliente no puede estar vacío.");
 
             RuleFor(x => x.PropertyId)

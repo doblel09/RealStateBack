@@ -28,9 +28,10 @@ namespace RealStateApp.Infrastructure.Identity.Services
               SignInManager<ApplicationUser> signInManager,
               RoleManager<IdentityRole> roleManager,
               IEmailService emailService,
+              IImageManagerService imageManagerService,
               IOptions<JWTSettings> jwtSettings,
               IMapper mapper
-            ) : base(propertyRepository, userManager, emailService, jwtSettings, mapper)
+            ) : base(propertyRepository, userManager, emailService, imageManagerService, jwtSettings, mapper)
         {
             _propertyRepository = propertyRepository;
             _userManager = userManager;
