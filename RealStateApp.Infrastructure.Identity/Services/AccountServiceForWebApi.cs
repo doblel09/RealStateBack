@@ -28,15 +28,12 @@ namespace RealStateApp.Infrastructure.Identity.Services
           SignInManager<ApplicationUser> signInManager,          
           IEmailService emailService,
           IMapper mapper,
+          IImageManagerService imageManagerService,
           IOptions<JWTSettings> jwtSettings
-            ) : BaseAccountService(propertyRepository, userManager, emailService, jwtSettings, mapper), IWebApiAccountService
+            ) : BaseAccountService(propertyRepository, userManager, emailService, imageManagerService, jwtSettings, mapper), IWebApiAccountService
     {
         private readonly UserManager<ApplicationUser> _userManager = userManager;
-        private readonly SignInManager<ApplicationUser> _signInManager = signInManager;
-        private readonly IPropertyRepository _propertyRepository = propertyRepository;
-
-
-
+        private readonly IImageManagerService _imageManagerService = imageManagerService;
 
         public async Task<AuthenticationResponse> AuthenticateAsync(AuthenticationRequest request)
         {
@@ -70,7 +67,7 @@ namespace RealStateApp.Infrastructure.Identity.Services
             response.PhoneNumber = user.PhoneNumber;
             response.Email = user.Email;
             response.UserName = user.UserName;
-            response.Picture = user.ProfilePicture;
+            response.ProfilePicture = _imageManagerService.GetBlobUriWithSasAsync("users", user.ProfilePicture);
 
             var rolesList = await _userManager.GetRolesAsync(user).ConfigureAwait(false);
 
@@ -91,6 +88,18 @@ namespace RealStateApp.Infrastructure.Identity.Services
                 throw new ApiException($"User with ID {userId} not found", (int)HttpStatusCode.NotFound);
             }
             return user.FirstName + ' ' + user.LastName;
+        }
+
+        public async Task<Dictionary<string,string>> GetCustomersNamesAsync(List<string> customerIds)
+        {
+            var users = await _userManager.Users
+                .Where(u => customerIds.Contains(u.Id))
+                .Select(user => new { user.Id, user.FirstName, user.LastName })
+                .ToListAsync();
+
+            var customerNames = users.ToDictionary(u => u.Id, u=> u.FirstName + " " + u.LastName);
+
+            return customerNames;
         }
 
         public override async Task<RegisterResponse> RegisterUserAsync(RegisterRequest request, string origin, string userRole)
@@ -121,7 +130,7 @@ namespace RealStateApp.Infrastructure.Identity.Services
                 PhoneNumber = user.PhoneNumber,
                 Email = user.Email,
                 UserName = user.UserName,
-                Picture = user.ProfilePicture,
+                ProfilePicture = user.ProfilePicture,
                 Roles = (await _userManager.GetRolesAsync(user)).ToList(),
                 IsVerified = user.EmailConfirmed,
                 JWToken = token,
@@ -130,7 +139,7 @@ namespace RealStateApp.Infrastructure.Identity.Services
             return response;
         }
 
-        public async Task UpdateUser(UpdateUserApiRequest request, string userId)
+        public async Task<UpdateUserResponse> UpdateUser(UpdateUserApiRequest request, string userId)
         {
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null)
@@ -151,9 +160,9 @@ namespace RealStateApp.Infrastructure.Identity.Services
 
             if (request.ProfilePicture != null)
             {
-                var newProfilePicture = FileManager.UploadFile(request.ProfilePicture, "profile");
+                var newProfilePicture = await _imageManagerService.UploadFileAsync(request.ProfilePicture, "users");
                 if (user.ProfilePicture is not null)
-                    FileManager.DeleteFile(user.ProfilePicture);
+                    await _imageManagerService.DeleteAsync(user.ProfilePicture);
 
                 user.ProfilePicture = newProfilePicture;
             }
@@ -168,6 +177,8 @@ namespace RealStateApp.Infrastructure.Identity.Services
             {
                 throw new ApiException($"Error updating user", (int)HttpStatusCode.InternalServerError);
             }
+
+            return user.ToDto();
         }
     }
 }

@@ -73,5 +73,10 @@ namespace RealStateApp.Core.Application.Services
 
             return _mapper.Map<IQueryable<ViewModel>>(entityList);
         }
+
+        public virtual async Task UpdateRange(List<Model> entities)
+        {
+            await _repository.UpdateRangeAsync(entities);
+        }
     }
 }

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using RealStateApp.Core.Application.Exceptions;
 using RealStateApp.Core.Application.Helpers;
 using RealStateApp.Core.Application.Interfaces.Repositories;
+using RealStateApp.Core.Application.Interfaces.Services;
 using RealStateApp.Core.Application.Interfaces.Services.Account;
 using RealStateApp.Core.Domain.Entities;
 using Swashbuckle.AspNetCore.Annotations;
@@ -65,8 +66,9 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.CreatePrope
         private readonly IBaseAccountService _accountService;
         private readonly IImprovementRepository _improvementRepository;
         private readonly IMapper _mapper;
+        private readonly IImageManagerService _imageManagerService;
 
-        public CreatePropertyCommandHandler(IBaseAccountService accountService,IPropertyRepository propertyRepository, IMapper mapper, IImprovementRepository improvementRepository, ISaleTypeRepository saleTypeRepository, IPropertyTypeRepository propertyTypeRepository)
+        public CreatePropertyCommandHandler(IBaseAccountService accountService,IPropertyRepository propertyRepository, IMapper mapper, IImprovementRepository improvementRepository, ISaleTypeRepository saleTypeRepository, IPropertyTypeRepository propertyTypeRepository, IImageManagerService imageManagerService)
         {
             _propertyRepository = propertyRepository;
             _mapper = mapper;
@@ -74,6 +76,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.CreatePrope
             _saleTypeRepository = saleTypeRepository;
             _propertyTypeRepository = propertyTypeRepository;
             _accountService = accountService;
+            _imageManagerService = imageManagerService;
         }
         public async Task<int> Handle(CreatePropertyCommand request, CancellationToken cancellationToken)
         {
@@ -110,7 +113,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.CreatePrope
                 mapping.Images = new List<string>();
                 foreach (var image in request.Images)
                 {
-                    var imageUrl = FileManager.UploadFile(image, "file", property: true);
+                    var imageUrl = await _imageManagerService.UploadFileAsync(image, "properties");
                     if (string.IsNullOrEmpty(imageUrl))
                     {
                         throw new ApiException("There was an error uploading the file", (int)HttpStatusCode.BadRequest);

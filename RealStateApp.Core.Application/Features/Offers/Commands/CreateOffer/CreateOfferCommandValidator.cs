@@ -12,7 +12,7 @@ namespace RealStateApp.Core.Application.Features.Offers.Commands.CreateOffer
             RuleFor(x => x.PropertyId)
                 .GreaterThan(0).WithMessage("El Id de la propiedad debe ser mayor a 0.");
 
-            RuleFor(x => x.ClientId)
+            RuleFor(x => x.CustomerId)
                 .NotEmpty().WithMessage("El Id del cliente es obligatorio.")
                 .Must(BeAValidGuid).WithMessage("El Id del cliente debe ser un GUID válido.");
 

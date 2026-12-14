@@ -3,11 +3,12 @@ using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using RealStateApp.Core.Application.Exceptions;
-using RealStateApp.Core.Application.Helpers;
 using RealStateApp.Core.Application.Interfaces.Repositories;
+using RealStateApp.Core.Application.Interfaces.Services;
 using RealStateApp.Core.Domain.Entities;
 using Swashbuckle.AspNetCore.Annotations;
 using System.Net;
+using RealStateApp.Core.Application.Helpers;
 
 
 namespace RealStateApp.Core.Application.Features.Properties.Commands.UpdateProperty
@@ -67,12 +68,14 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.UpdatePrope
         private readonly IPropertyRepository _propertyRepository;
         private readonly IImprovementRepository _improvementRepository;
         private readonly IMapper _mapper;
+        private readonly IImageManagerService _imageManagerService;
 
-        public UpdatePropertyCommandHandler(IPropertyRepository propertyRepository,IImprovementRepository improvementRepository, IMapper mapper)
+        public UpdatePropertyCommandHandler(IPropertyRepository propertyRepository,IImprovementRepository improvementRepository, IMapper mapper, IImageManagerService imageManagerService)
         {
             _propertyRepository = propertyRepository;
             _improvementRepository = improvementRepository;
             _mapper = mapper;
+            _imageManagerService = imageManagerService;
         }
         public async Task<UpdatePropertyResponse> Handle(UpdatePropertyCommand request, CancellationToken cancellationToken)
         {
@@ -82,7 +85,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.UpdatePrope
             {
                 if (!string.IsNullOrEmpty(image))
                 {
-                    FileManager.DeleteFile(image, property: true);
+                    await _imageManagerService.DeleteAsync(image);
                     property.Images?.Remove(image);
                 }
             }
@@ -107,7 +110,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.UpdatePrope
             {
                 foreach (var image in request.Images)
                 {
-                    var imageUrl = FileManager.UploadFile(image, "file", property: true);
+                    var imageUrl = await _imageManagerService.UploadFileAsync(image, "properties");
                     if (string.IsNullOrEmpty(imageUrl))
                     {
                         throw new ApiException("There was an error uploading the file", (int)HttpStatusCode.BadRequest);
@@ -117,7 +120,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.UpdatePrope
             }
 
             await _propertyRepository.UpdateAsync(mapping, request.Id, newImprovements);
-            
+
             return _mapper.Map<UpdatePropertyResponse>(mapping);
         }
     }

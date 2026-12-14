@@ -75,7 +75,7 @@ namespace RealStateApp.Core.Application.Services
                 }
                 else if (_userViewModel.Roles.Contains(Roles.Customer.ToString()) && _userViewModel.Roles.Count == 1)
                 {
-                    var filteredOffers = listOffers.Where(p => p.ClientId == userId)
+                    var filteredOffers = listOffers.Where(p => p.CustomerId == userId)
                                                    .Select(p => _mapper.Map<OfferViewModel>(p))
                                                    .ToList();
                     return filteredOffers;

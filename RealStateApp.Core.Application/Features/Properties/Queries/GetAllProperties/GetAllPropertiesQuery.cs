@@ -4,7 +4,10 @@ using Microsoft.EntityFrameworkCore;
 using RealStateApp.Core.Application.Dtos.Property;
 using RealStateApp.Core.Application.Exceptions;
 using RealStateApp.Core.Application.Features.Properties.Commands.UpdateProperty;
+using RealStateApp.Core.Application.Helpers;
 using RealStateApp.Core.Application.Interfaces.Repositories;
+using RealStateApp.Core.Application.Interfaces.Services;
+using RealStateApp.Core.Application.Interfaces.Services.Account;
 using RealStateApp.Core.Application.ViewModels.Property;
 using Swashbuckle.AspNetCore.Annotations;
 using System;
@@ -19,7 +22,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Queries.GetAllProper
     /// <summary>
     /// Obtiene una lista de todas las propiedades, y puede ser filtrada por parametros
     /// </summary>
-    public class GetAllPropertiesQuery : IRequest<List<PropertyDto>>
+    public class GetAllPropertiesQuery : IRequest<PropertiesDto>
     {
         /// <summary>
         /// Filtros
@@ -43,22 +46,29 @@ namespace RealStateApp.Core.Application.Features.Properties.Queries.GetAllProper
         /// <example>312415</example>
         [SwaggerParameter(Description = "Codigo de propiedad")]
         public string? UniqueCode { get; set; }
+        [SwaggerParameter(Description = "Numero de pagina")]
+        public int PageNumber { get; set; } = 1;
+        [SwaggerParameter(Description = "Tamaño de pagina")]
+        public int PageSize { get; set; } = 5;
     }
-        public class GetAllPropertiesQueryHandler : IRequestHandler<GetAllPropertiesQuery, List<PropertyDto>>
+        public class GetAllPropertiesQueryHandler : IRequestHandler<GetAllPropertiesQuery, PropertiesDto>
     {
-        
+        private readonly IImageManagerService _imageManagerService;
         private readonly IPropertyRepository _propertyRepository;
+        private readonly IWebApiAccountService _webApiAccountService;
         private readonly IMapper _mapper;
 
-        public GetAllPropertiesQueryHandler(IPropertyRepository propertyRepository, IMapper mapper)
+        public GetAllPropertiesQueryHandler(IPropertyRepository propertyRepository, IWebApiAccountService webApiAccountService, IMapper mapper, IImageManagerService imageManagerService    )
         {
             _propertyRepository = propertyRepository;
+            _webApiAccountService = webApiAccountService;
             _mapper = mapper;
+            _imageManagerService = imageManagerService;
         }
 
-        public async Task<List<PropertyDto>> Handle(GetAllPropertiesQuery request, CancellationToken cancellationToken)
+        public async Task<PropertiesDto> Handle(GetAllPropertiesQuery request, CancellationToken cancellationToken)
         {
-            var listProperties = _propertyRepository.GetAllQueryWithInclude(new List<string> { "PropertyType", "SaleType", "Improvements" });
+            var listProperties = _propertyRepository.GetAllQueryWithInclude(new List<string> { "PropertyType", "SaleType", "Improvements", "Offers" });
             
             if (request.PropertyTypeId != null)
             {
@@ -84,10 +94,46 @@ namespace RealStateApp.Core.Application.Features.Properties.Queries.GetAllProper
             {
                 listProperties = listProperties.Where(property => property.UniqueCode == request.UniqueCode);
             }
+
+            listProperties = listProperties
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize);
+
             var listEntities = await listProperties.ToListAsync() ?? throw new ApiException("Properties not found",(int)HttpStatusCode.NoContent);
             if (listEntities.Count == 0) throw new ApiException("Properties not found", (int)HttpStatusCode.NoContent);
             var listDtos = _mapper.Map<List<PropertyDto>>(listEntities);
-            return listDtos;
+
+            foreach (var property in listDtos)
+            {
+                if (property.Offers != null)
+                {
+                    var allCustomerIds = listDtos
+                        .Where(p => p.Offers != null)
+                        .SelectMany(p => p.Offers)
+                        .Select(o => o.CustomerId)
+                        .Where(id => !string.IsNullOrEmpty(id))
+                        .Distinct()
+                        .ToList();
+
+                    var customerNames = await _webApiAccountService.GetCustomersNamesAsync(allCustomerIds);
+
+                    foreach (var offer in property.Offers)
+                    {
+                        if (customerNames.TryGetValue(offer.CustomerId, out var customerName))
+                        {
+                            offer.CustomerName = customerName;
+                        }
+                    }
+                }
+            }
+
+            return new PropertiesDto
+            {
+                PageNumber = request.PageNumber,
+                PageSize = request.PageSize,
+                TotalCount = listDtos.Count,
+                Properties = listDtos
+            };
         }
     }
 

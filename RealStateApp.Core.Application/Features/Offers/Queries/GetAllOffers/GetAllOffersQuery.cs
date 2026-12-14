@@ -43,11 +43,6 @@ namespace RealStateApp.Core.Application.Features.Offers.Queries.GetAllOffers
             .ToListAsync() ?? throw new ApiException("Offers not found",(int)HttpStatusCode.NoContent);
             var offerList = _mapper.Map<List<OfferDto>>(offers);
 
-            offerList.ForEach(async (offer) =>
-            {
-                offer.ClientName = await _webApiAccountService.GetCustomerNameAsync(offer.ClientId);
-            });
-
             return offerList;
         }
 

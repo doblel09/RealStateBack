@@ -1,12 +1,14 @@
-using RealStateApp.Infrastructure.Identity;
-using RealStateApp.Infrastructure.Persistence;
-using RealStateApp.Infrastructre.Shared;
-using RealStateApi.Extensions;
-using RealStateApp.Core.Application;
 using Microsoft.AspNetCore.Mvc;
+using RealStateApi.Extensions;
 using RealStateApi.Middleware;
+using RealStateApp.Core.Application;
+using RealStateApp.Core.Application.Interfaces.Services;
 using RealStateApp.Core.Application.Interfaces.Services.Account;
+using RealStateApp.Infrastructre.Shared;
+using RealStateApp.Infrastructre.Shared.Services;
+using RealStateApp.Infrastructure.Identity;
 using RealStateApp.Infrastructure.Identity.Services;
+using RealStateApp.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -59,6 +61,12 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwaggerExtensions(app);
+}
+
+using (var scope = app.Services.CreateScope())
+{
+    var containerClient = scope.ServiceProvider.GetRequiredService<IImageManagerService>();
+    await containerClient.CreateContainersAsync();
 }
 
 await app.Services.RunIdentitySeeds();

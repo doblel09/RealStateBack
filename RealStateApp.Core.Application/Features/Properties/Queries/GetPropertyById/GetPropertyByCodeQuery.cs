@@ -3,7 +3,9 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using RealStateApp.Core.Application.Dtos.Property;
 using RealStateApp.Core.Application.Exceptions;
+using RealStateApp.Core.Application.Helpers;
 using RealStateApp.Core.Application.Interfaces.Repositories;
+using RealStateApp.Core.Application.Interfaces.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,11 +28,14 @@ namespace RealStateApp.Core.Application.Features.Properties.Queries.GetPropertyB
 
         private readonly IPropertyRepository _propertyRepository;
         private readonly IMapper _mapper;
+        private readonly IImageManagerService _imageManagerService;
 
-        public GetPropertyByCodeQueryHandler(IPropertyRepository propertyRepository, IMapper mapper)
+        public GetPropertyByCodeQueryHandler(IPropertyRepository propertyRepository, IMapper mapper, IImageManagerService imageManagerService)
         {
             _propertyRepository = propertyRepository;
             _mapper = mapper;
+            _imageManagerService = imageManagerService;
+
         }
 
         public async Task<PropertyDto> Handle(GetPropertyByCodeQuery request, CancellationToken cancellationToken)

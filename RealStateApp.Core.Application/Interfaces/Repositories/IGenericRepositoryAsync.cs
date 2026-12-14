@@ -11,5 +11,6 @@
         Task<List<Entity>> AddRangeAsync(List<Entity> entities);
         IQueryable<Entity> GetAllQuery();
         IQueryable<Entity> GetAllQueryWithInclude(List<string> properties);
+        Task UpdateRangeAsync(List<Entity> entities);
     }
 }

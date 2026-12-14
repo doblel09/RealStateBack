@@ -14,22 +14,22 @@ namespace RealStateApp.Core.Application.Features.Offers.Commands.UpdateOffer
                 .GreaterThan(0).WithMessage("El monto debe ser mayor que 0.");
 
             RuleFor(x => x.Status)
-                .NotEmpty().WithMessage("El estado de la oferta es obligatorio.")
+                .NotNull().WithMessage("El estado es obligatorio.")
                 .Must(BeAValidStatus).WithMessage("El estado debe ser 'Pending', 'Rejected' o 'Accepted'.");
 
             RuleFor(x => x.PropertyId)
                 .GreaterThan(0).WithMessage("El Id de la propiedad debe ser mayor que 0.");
 
-            RuleFor(x => x.ClientId)
+            RuleFor(x => x.CustomerId)
                 .NotEmpty().WithMessage("El Id del cliente es obligatorio.");
 
             RuleFor(x => x.AgentId)
                 .NotEmpty().WithMessage("El Id del agente es obligatorio.");
         }
 
-        private bool BeAValidStatus(string status)
+        private bool BeAValidStatus(int status)
         {
-            return Enum.TryParse(typeof(OfferStatus), status, true, out _);
+            return Enum.IsDefined(typeof(OfferStatus), status);
         }
     }
 }

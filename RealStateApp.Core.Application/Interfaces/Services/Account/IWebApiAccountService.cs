@@ -10,6 +10,8 @@ namespace RealStateApp.Core.Application.Interfaces.Services.Account
 
         Task<AuthenticationResponse> GetUserById(string email, string token);
 
-        Task UpdateUser(UpdateUserApiRequest request, string userId);
+        Task<UpdateUserResponse> UpdateUser(UpdateUserApiRequest request, string userId);
+
+        Task<Dictionary<string, string>> GetCustomersNamesAsync(List<string> customerIds);
     }
 }

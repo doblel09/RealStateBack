@@ -3,6 +3,7 @@ using MediatR;
 using RealStateApp.Core.Application.Exceptions;
 using RealStateApp.Core.Application.Helpers;
 using RealStateApp.Core.Application.Interfaces.Repositories;
+using RealStateApp.Core.Application.Interfaces.Services;
 using Swashbuckle.AspNetCore.Annotations;
 
 namespace RealStateApp.Core.Application.Features.Properties.Commands.DeletePropertyImage
@@ -20,6 +21,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.DeletePrope
     public class DeletePropertyImageCommandHandler : IRequestHandler<DeletePropertyImagesCommand, bool>
     {
         private readonly IPropertyRepository _propertyRepository;
+        private readonly IImageManagerService _imageManagerService;
         public DeletePropertyImageCommandHandler(IPropertyRepository propertyRepository)
         {
             _propertyRepository = propertyRepository;
@@ -39,7 +41,7 @@ namespace RealStateApp.Core.Application.Features.Properties.Commands.DeletePrope
                 // Remove the image from the property
                 property.Images.Remove(image);
                 // Delete the image file from the server
-                FileManager.DeleteFile(image, property: true);
+                await _imageManagerService.DeleteAsync(image);
                 await _propertyRepository.UpdateAsync(property);
             }
 

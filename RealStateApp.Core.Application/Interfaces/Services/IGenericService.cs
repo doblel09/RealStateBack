@@ -18,6 +18,8 @@
         Task<List<ViewModel>> GetAllListViewModel();
 
         IQueryable<ViewModel> GetAllQueryViewModel();
+
+        Task UpdateRange(List<Model> entities);
     }
 
 }
